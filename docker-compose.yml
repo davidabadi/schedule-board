@@ -1,12 +1,12 @@
 # Runs on Unraid. Pulls the image GitHub Actions publishes to GHCR.
-# Watchtower watches this one container and redeploys it when a new image appears —
-# so after a `git push`, Unraid updates itself with no manual pull.
 #
-# Replace OWNER/REPO with your GitHub owner and repo name (lowercase).
+# Updating after a push: wait for the Action to finish, then
+#   docker compose pull && docker compose up -d
+# (or hit "Update" on the container in the Unraid Docker tab).
 
 services:
   schedule-board:
-    image: ghcr.io/OWNER/REPO:latest
+    image: ghcr.io/davidabadi/schedule-board:latest
     container_name: schedule-board
     # Run as Unraid's nobody:users so ./data is written with normal ownership.
     user: "99:100"
@@ -18,15 +18,4 @@ services:
       - /mnt/user/appdata/schedule-board/data:/app/data
     ports:
       - "8087:8080"
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
-    restart: unless-stopped
-
-  watchtower:
-    image: containrrr/watchtower
-    container_name: schedule-board-watchtower
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    # Only touch containers that opt in via the label above; poll every 5 min; clean old images.
-    command: --label-enable --cleanup --interval 300
     restart: unless-stopped

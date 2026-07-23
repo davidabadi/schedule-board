@@ -8,14 +8,22 @@ same resource — so you can schedule new jobs without collisions or device/netw
 - **Backend:** `server.js` — Node.js (>= 26), standard library only, no dependencies.
 - **Data:** persisted to `data/schedule.json` on the server (a mounted volume in prod).
 
-## Deploy flow (push once, Unraid updates itself)
+## Deploy flow
 
 ```
 git push  ->  GitHub Actions builds a Docker image  ->  pushes to GHCR
-          ->  Watchtower on Unraid sees the new image  ->  redeploys the container
+          ->  you pull the new image on Unraid
 ```
 
-You only ever push to GitHub. Unraid pulls itself; no manual `git pull` or rebuild.
+GitHub owns the build, so Unraid never needs the source or a `git pull` — it only ever
+pulls a finished image. To pick up a new version:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+or hit **Update** on the container in the Unraid Docker tab (it appears once the Action
+has published the new `:latest`).
 
 ### 1. Create the repo
 
@@ -37,20 +45,18 @@ The push triggers `.github/workflows/docker-publish.yml`, which publishes
 
 Easiest for a homelab: after the first successful Action, open the package under your
 GitHub profile → **Packages** → the repo package → **Package settings** → change
-visibility to **Public**. Watchtower can then pull it with no credentials.
+visibility to **Public**. Unraid can then pull it with no credentials.
 
-(If you'd rather keep it private, run `docker login ghcr.io` on Unraid with a Personal
-Access Token that has `read:packages`, or give Watchtower a registry config — say the word
-and I'll add that.)
+(If you'd rather keep it private, run `docker login ghcr.io` once on Unraid with a Personal
+Access Token that has `read:packages`.)
 
 ### 3. Run it on Unraid
 
-Put `docker-compose.yml` on the server (Compose Manager plugin, or copy it over), edit
-`OWNER/REPO`, then bring it up. It:
+Put `docker-compose.yml` on the server (Compose Manager plugin, or copy it over), check the
+`image:` line matches your repo, then bring it up. It:
 
-- pulls `ghcr.io/OWNER/REPO:latest` and serves on **:8087**,
-- persists to `/mnt/user/appdata/schedule-board/data`,
-- runs a scoped **Watchtower** that only auto-updates this container (every 5 min).
+- pulls the image from GHCR and serves on **:8087**,
+- persists to `/mnt/user/appdata/schedule-board/data` (survives image updates).
 
 Point your Cloudflare Tunnel at `http://<unraid-ip>:8087`.
 
