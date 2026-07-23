@@ -84,6 +84,7 @@ node server.js        # http://localhost:8080  (needs Node >= 26)
 |-----|---------|---------|
 | `PORT` | `8080` | Port the server listens on |
 | `SCHEDULE_TOKEN` | *(unset)* | If set, every API call must send `?token=…` (or an `X-Token` header). The app forwards whatever token is in the page URL. |
+| `DATA_DIR` | `./data` | Where `schedule.json` is stored. Defaults to `./data` (the volume mount); override to relocate it. |
 
 Gate the public URL with **Cloudflare Access** (free Zero Trust) for real auth; the token
 is just a lightweight guard so a stray hit can't wipe the file.
@@ -122,6 +123,28 @@ writing; PNG is used because Unraid does not render SVG icons (they fall back to
 **The icon URL points at `raw.githubusercontent.com`**, so it only resolves once the repo is
 public and `public/icon-256.png` has been pushed to `main`. Until then Unraid shows a blank
 or fallback icon — that's expected, not a bug.
+
+## Troubleshooting
+
+### Saving fails: `write failed — is ./data writable?` (errno `EACCES`)
+
+The container runs as `nobody:users` (`99:100`), but Docker creates any missing
+bind-mount path — here `/mnt/user/appdata/schedule-board/data` — owned by `root:root`.
+Saving does an atomic write (temp file + rename), and **creating the temp file needs write
+permission on the directory**, not just the file — so a root-owned mount fails every
+`PUT /api/schedule`. Fix it once on the Unraid host:
+
+```bash
+mkdir -p /mnt/user/appdata/schedule-board/data
+chown -R 99:100 /mnt/user/appdata/schedule-board
+```
+
+This only needs doing once. Your data lives on the volume, so it survives image updates —
+you won't have to repeat this when you pull a new `:latest`.
+
+The server now makes this diagnosable: it probes the data dir at boot and prints the
+directory, errno, and uid/gid to `docker logs` if it isn't writable, and write failures are
+logged (with `err.code`) and returned to the browser instead of being swallowed.
 
 ## Notes
 
