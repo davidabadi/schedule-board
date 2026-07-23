@@ -18,7 +18,7 @@ const PORT = Number(process.env.PORT) || 8080;
 const TOKEN = process.env.SCHEDULE_TOKEN || '';
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'schedule.json');
 const MAX_BODY = 5 * 1024 * 1024; // 5 MB
 
@@ -54,8 +54,12 @@ async function handleApi(req, res, url) {
     try {
       const data = await fsp.readFile(DATA_FILE, 'utf8');
       return sendJson(res, 200, data);
-    } catch {
-      return sendJson(res, 200, '{}');
+    } catch (err) {
+      // No file yet is the normal empty state; anything else is a real problem
+      // (e.g. EACCES on a root-owned mount) and must not be masked as "no data".
+      if (err.code === 'ENOENT') return sendJson(res, 200, '{}');
+      console.error(`[schedule] read failed (${err.code || err.name}) at ${DATA_FILE}:`, err);
+      return sendJson(res, 500, { error: 'read failed', code: err.code || null });
     }
   }
 
@@ -76,7 +80,14 @@ async function handleApi(req, res, url) {
         await fsp.rename(tmp, DATA_FILE); // atomic on same filesystem
         return sendJson(res, 200, { ok: true });
       } catch (err) {
-        return sendJson(res, 500, { error: 'write failed — is ./data writable?' });
+        // Log the real cause: creating the atomic-write temp file needs *directory*
+        // write permission, so a root-owned bind mount fails here with EACCES.
+        console.error(
+          `[schedule] write failed (${err.code || err.name}) at ${DATA_FILE} ` +
+          `[dir ${DATA_DIR}, uid=${process.getuid?.() ?? 'n/a'} gid=${process.getgid?.() ?? 'n/a'}]:`,
+          err
+        );
+        return sendJson(res, 500, { error: 'write failed — is ./data writable?', code: err.code || null });
       }
     });
     return;
@@ -104,6 +115,34 @@ async function handleStatic(req, res, url) {
   }
 }
 
+// Probe DATA_DIR at boot so a broken mount is obvious in `docker logs` immediately,
+// instead of only surfacing on the first save. Never throws — the app keeps serving
+// (the UI shows its "Save failed" state) so the container doesn't crash-loop.
+async function checkDataDir() {
+  const uid = process.getuid?.() ?? 'n/a';
+  const gid = process.getgid?.() ?? 'n/a';
+  try {
+    await fsp.mkdir(DATA_DIR, { recursive: true });
+    const probe = path.join(DATA_DIR, `.probe.${process.pid}.${Date.now()}`);
+    await fsp.writeFile(probe, 'ok');
+    await fsp.unlink(probe);
+    console.log(`Data dir OK: ${DATA_DIR} is writable (uid=${uid} gid=${gid}).`);
+  } catch (err) {
+    console.error(
+      '\n*** DATA DIRECTORY NOT WRITABLE — saving will fail ***\n' +
+      `  dir:   ${DATA_DIR}\n` +
+      `  errno: ${err.code || err.name}\n` +
+      `  uid:   ${uid}\n` +
+      `  gid:   ${gid}\n` +
+      'On Unraid the bind-mounted host dir is usually created root-owned. Fix on the host:\n' +
+      '  mkdir -p /mnt/user/appdata/schedule-board/data\n' +
+      '  chown -R 99:100 /mnt/user/appdata/schedule-board\n' +
+      'The app will keep serving; the UI will show "Save failed" until this is resolved.\n',
+      err
+    );
+  }
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if (url.pathname === '/api/schedule') return handleApi(req, res, url);
@@ -113,4 +152,5 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, () => {
   console.log(`Homelab Schedule Board listening on :${PORT}`);
   if (TOKEN) console.log('Shared-secret auth is ENABLED (SCHEDULE_TOKEN set).');
+  checkDataDir();
 });

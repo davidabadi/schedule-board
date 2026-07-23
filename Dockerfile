@@ -8,8 +8,10 @@ COPY package.json ./
 COPY server.js ./
 COPY public ./public
 
-# Runtime data dir (mounted as a volume in production so redeploys keep the data)
-RUN mkdir -p /app/data
+# Runtime data dir (mounted as a volume in production so redeploys keep the data).
+# Chown to 99:100 (Unraid nobody:users) so writes work with OR without a bind mount —
+# mkdir alone leaves it root-owned and unwritable by the non-root runtime user.
+RUN mkdir -p /app/data && chown -R 99:100 /app/data
 
 ENV NODE_ENV=production
 ENV PORT=8080
