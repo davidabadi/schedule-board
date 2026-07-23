@@ -88,6 +88,41 @@ node server.js        # http://localhost:8080  (needs Node >= 26)
 Gate the public URL with **Cloudflare Access** (free Zero Trust) for real auth; the token
 is just a lightweight guard so a stray hit can't wipe the file.
 
+## Icon
+
+The app icon is an original, flat design — three offset time-lane bars (a blue job, an
+amber lane, a pink conflict) on the dark board background, echoing the timeline UI.
+
+- **Master:** [`public/icon.svg`](public/icon.svg) (square `viewBox`, its own background).
+- **Favicon:** [`public/favicon.svg`](public/favicon.svg) (identical to the master; it
+  stays legible at 16px) with [`public/icon-256.png`](public/icon-256.png) as a PNG fallback.
+  Both are wired into `<head>` in `public/index.html`.
+- **Unraid icon:** [`public/icon-256.png`](public/icon-256.png), 256×256.
+
+### Regenerating the PNG
+
+The PNG is committed, not built at runtime or in CI (no dependency, no build step). To
+regenerate it from the SVG, use any SVG rasteriser. The committed PNG was produced with a
+one-off `@resvg/resvg-js` (installed transiently — `node_modules/` is git-ignored):
+
+```bash
+npm install --no-save @resvg/resvg-js
+node -e "const fs=require('fs');const{Resvg}=require('@resvg/resvg-js');const svg=fs.readFileSync('public/icon.svg');const png=new Resvg(svg,{fitTo:{mode:'width',value:256}}).render().asPng();fs.writeFileSync('public/icon-256.png',png);"
+```
+
+(ImageMagick `magick -background none public/icon.svg -resize 256x256 public/icon-256.png`
+or `rsvg-convert -w 256 -h 256 public/icon.svg -o public/icon-256.png` work too.)
+
+### Unraid container icon
+
+`docker-compose.yml` sets `net.unraid.docker.icon` / `net.unraid.docker.webui` labels
+(read by the Unraid Docker Compose Manager, 6.10+). The label keys are current as of this
+writing; PNG is used because Unraid does not render SVG icons (they fall back to a "?").
+
+**The icon URL points at `raw.githubusercontent.com`**, so it only resolves once the repo is
+public and `public/icon-256.png` has been pushed to `main`. Until then Unraid shows a blank
+or fallback icon — that's expected, not a bug.
+
 ## Notes
 
 - Writes are last-write-wins — fine for a single admin. If you ever edit from two devices

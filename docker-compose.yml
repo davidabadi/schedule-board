@@ -18,4 +18,10 @@ services:
       - /mnt/user/appdata/schedule-board/data:/app/data
     ports:
       - "8087:8080"
+    # Unraid Docker Compose Manager reads these to show an icon and a WebUI link
+    # on the container row. The icon URL only resolves once the repo is public
+    # and public/icon-256.png is pushed to main (see README "Icon").
+    labels:
+      - "net.unraid.docker.icon=https://raw.githubusercontent.com/davidabadi/schedule-board/main/public/icon-256.png"
+      - "net.unraid.docker.webui=http://[IP]:[PORT:8087]/"
     restart: unless-stopped

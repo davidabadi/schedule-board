@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Schedule Board">
+  <!-- Dark board background, matching the app background -->
+  <rect width="256" height="256" rx="52" fill="#0C1018"/>
+  <!-- Three offset time-lane bars: a job (blue), an accent lane (amber), a conflict (pink) -->
+  <rect x="44"  y="62"  width="142" height="34" rx="17" fill="#4F93D1"/>
+  <rect x="76"  y="111" width="130" height="34" rx="17" fill="#F2A93B"/>
+  <rect x="44"  y="160" width="100" height="34" rx="17" fill="#FF4D8D"/>
+</svg>
