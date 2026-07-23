@@ -1,0 +1,13 @@
+{
+  "name": "homelab-schedule-board",
+  "version": "1.0.0",
+  "description": "A 24-hour timeline board for homelab backup and sync jobs, with same-lane overlap detection.",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
